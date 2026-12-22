@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.6.2-stable
+
+jobs:
+  headless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          chmod +x "$RUNNER_TEMP/godot/godot"
+          rm godot.zip
+
+      # Registers the class_name scripts. The next step is the gate: it fails if they are not known.
+      - name: Import
+        run: timeout 120 "$RUNNER_TEMP/godot/godot" --headless --path . --import || true
+
+      - name: Compile check and tests
+        run: |
+          set -o pipefail
+          timeout 300 "$RUNNER_TEMP/godot/godot" --headless --path . --script tests/run.gd 2>&1 | tee test.log
+          if grep -q "SCRIPT ERROR" test.log; then
+            echo "A script error was printed during the run."
+            exit 1
+          fi

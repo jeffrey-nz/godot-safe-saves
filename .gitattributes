@@ -1,0 +1,9 @@
+# Normalise line endings to LF.
+* text=auto eol=lf
+
+# A download from the Asset Library holds only addons/, the licence and the readme.
+/.github          export-ignore
+/tests            export-ignore
+/project.godot    export-ignore
+/.gitignore       export-ignore
+/.gitattributes   export-ignore

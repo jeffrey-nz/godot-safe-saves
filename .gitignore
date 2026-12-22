@@ -1,0 +1,4 @@
+# Godot 4 editor cache and imported files
+.godot/
+*.translation
+export_presets.cfg

@@ -64,9 +64,13 @@ static func remove_tree(folder: String) -> void:
 	var at := abs_path(folder)
 	if not DirAccess.dir_exists_absolute(at):
 		return
-	for d in DirAccess.get_directories_at(at):
+	var dir := DirAccess.open(at)
+	if dir == null:
+		return
+	dir.include_hidden = true      # a dot-file is hidden on Linux and macOS, and would be left behind
+	for d in dir.get_directories():
 		remove_tree(at.path_join(d))
-	for f in DirAccess.get_files_at(at):
+	for f in dir.get_files():
 		DirAccess.remove_absolute(at.path_join(f))
 	DirAccess.remove_absolute(at)
 

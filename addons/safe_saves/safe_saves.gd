@@ -16,6 +16,10 @@ extends RefCounted
 ## so there the file is written in place and IndexedDB is what makes it whole. A write whose
 ## rename fails falls back to writing in place rather than to failing.
 ##
+## A crash between the two during a file's FIRST write leaves a finished .tmp and no file. The next
+## exists() or read puts that .tmp in its place, if it is whole JSON. A file that is there always
+## wins over a .tmp beside it.
+##
 ## Whole numbers read back as ints (Godot's JSON reads every number as a float, and writing 10.0
 ## back would change a file another program wrote as 10). A corrupt file is copied to .bad BEFORE
 ## anything else can write. copy_bytes is a byte-for-byte backup that refuses to overwrite and is
@@ -52,21 +56,41 @@ static func path(file: String) -> String:
 	return dir().path_join(file)
 
 
+## True when the file is there, or a finished .tmp of it was and has just been put in its place.
 static func exists(file_path: String) -> bool:
-	return FileAccess.file_exists(file_path)
+	return FileAccess.file_exists(file_path) or _recover(file_path)
 
 
+## Remove the file, and any .tmp a crash left beside it, so that a deleted save is not recovered.
 static func delete(file_path: String) -> void:
-	if FileAccess.file_exists(file_path):
-		DirAccess.remove_absolute(absolute(file_path))
+	for p: String in [file_path, file_path + ".tmp"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(absolute(p))
 
 
 # ── READING ──────────────────────────────────────────────────────────────────────────────
 
+## The file is missing: if a crash left its first write finished in the .tmp and not yet renamed,
+## rename it now. True when the file is there afterwards. Only a whole JSON object or array counts: a
+## bare number or word can be cut short and still parse. Never on the web, which writes no .tmp.
+static func _recover(file_path: String) -> bool:
+	var tmp := file_path + ".tmp"
+	if in_place or not FileAccess.file_exists(tmp):
+		return false
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(tmp)) != OK or not (json.data is Dictionary or json.data is Array):
+		return false
+	if DirAccess.rename_absolute(absolute(tmp), absolute(file_path)) != OK:
+		push_warning("SafeSaves: %s is missing and its finished .tmp could not be put in its place" % file_path)
+		return false
+	push_warning("SafeSaves: %s was missing; recovered it from %s" % [file_path, tmp.get_file()])
+	return true
+
+
 ## A JSON file, parsed; null when missing, empty or unreadable. Whole numbers come back as ints
 ## unless `whole_numbers` is false.
 static func read_json(file_path: String, whole_numbers := true) -> Variant:
-	if not FileAccess.file_exists(file_path):
+	if not exists(file_path):
 		return null
 	var text := FileAccess.get_file_as_string(file_path)
 	if text.strip_edges() == "":
@@ -82,7 +106,7 @@ static func read_json(file_path: String, whole_numbers := true) -> Variant:
 ## truncated save is recoverable where a clobbered one is not), then {}. `whole_numbers` false
 ## keeps every number a float, as JSON gives them.
 static func read_dict(file_path: String, whole_numbers := true) -> Dictionary:
-	if not FileAccess.file_exists(file_path):
+	if not exists(file_path):
 		return {}
 	var v: Variant = read_json(file_path, whole_numbers)
 	if v is Dictionary:

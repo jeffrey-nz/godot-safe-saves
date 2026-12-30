@@ -105,6 +105,10 @@ the `.tmp` is removed. On the web the write is in place from the start (see "The
 parse as a dictionary, it first copies the file to `<file>.bad` and then returns `{}`, so your
 game can start fresh and autosave without destroying the evidence.
 
+If the game dies between the write and the rename during a file's very first save, there is a
+finished `.tmp` and no file. The next `exists`, `read_json` or `read_dict` puts it in place. A file
+that is there always wins over a `.tmp` beside it, and `delete` removes both.
+
 Godot's JSON reads every number as a float. `read_json` and `read_dict` turn floats with no
 fraction back into ints all the way down, so `10` does not become `10.0` the next time you
 write. Pass `false` as the second argument to keep them as floats.
@@ -212,7 +216,7 @@ For `SafeSaves`, beside each file you write:
 | File | What it is |
 |---|---|
 | `progress.json` | Your file. |
-| `progress.json.tmp` | Exists only during a write. Never created on the web. |
+| `progress.json.tmp` | Exists only during a write. If you find one, a write was interrupted: it is used if there is no `progress.json`, else the next write replaces it. Never created on the web. |
 | `progress.json.bad` | A copy of a file `read_dict` could not parse. The original stays where it is until you write. A later corrupt file replaces this copy. |
 | whatever you pass to `copy_bytes` | Your backup. It is never overwritten. |
 | `.carried_over` | The mark `carry_over_from` writes in `dir()`. |
@@ -284,9 +288,10 @@ and are expected.
   file in one step on the filesystems phones and desktops use, but the add-on does not ask the
   operating system to force data to the physical disk, so a power cut at the wrong moment on a
   desktop can still lose the latest write. It should not leave half a file under the save's name.
-- `SafeSaves` does not read a leftover `.tmp`. After a crash between the write and the rename,
-  the save on disk is the previous one, and the next write replaces the `.tmp`. A crash during
-  the very first save therefore leaves no save. Only `SafePrefs` recovers from a finished `.tmp`.
+- `SafeSaves` recovers a finished `.tmp` only when the save itself is missing, and only for a JSON
+  object or array. After a crash between a later write and its rename, the save on disk is the
+  previous one, and the next write replaces the `.tmp`. Other text from `write_text` is not
+  recovered, because half of it cannot be told from all of it.
 - `SafeSaves` keeps one `.bad` per file, and keeps no `.bak` of the previous good save. Use
   `copy_bytes` for a backup you choose the moment of.
 - `SafePrefs.read_only` covers `SafePrefs` only. `SafeSaves` has no read-only switch; point it at

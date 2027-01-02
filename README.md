@@ -255,8 +255,8 @@ Caveats, stated plainly:
 Copy `addons/safe_saves/` into your project's `addons/` folder (or install it from the Asset
 Library, which does the same). There is no editor plugin to enable: the three scripts declare a
 `class_name`, so `SafePrefs`, `SafeSaves` and `BackStack` are available everywhere once the
-editor has scanned the files. Godot 4.6 is what the tests run on; older 4.x versions are not
-tested.
+editor has scanned the files. The headless tests have been verified on Linux with Godot 4.5
+and 4.6.2. Other 4.x versions have not been tested.
 
 The three scripts are independent except for one line: `BackStack` calls `SafePrefs.save()`
 before it quits when you have set no `before_quit`. To use `BackStack` without `SafePrefs`,
@@ -274,7 +274,7 @@ godot --headless --path . --script tests/run.gd
 The first command lets Godot register the `class_name` scripts and is needed once in a fresh
 checkout. The second loads every script in the repository as a compile check, then runs every
 `tests/test_*.gd`, and exits non-zero if anything failed. The same two commands run in GitHub
-Actions on Godot 4.6.2 (`.github/workflows/tests.yml`).
+Actions with Godot 4.5 and 4.6.2 in the test matrix (`.github/workflows/tests.yml`).
 
 The tests write under `user://safe_saves_tests/` and remove it when they finish. They plant the
 files a crash would leave (a finished `.tmp` with no save, a truncated `.tmp` beside a good save,

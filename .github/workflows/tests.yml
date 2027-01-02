@@ -8,13 +8,16 @@ on:
 permissions:
   contents: read
 
-env:
-  GODOT_VERSION: 4.6.2-stable
-
 jobs:
   headless:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: [4.5-stable, 4.6.2-stable]
+    env:
+      GODOT_VERSION: ${{ matrix.godot }}
     steps:
       - uses: actions/checkout@v4
 
